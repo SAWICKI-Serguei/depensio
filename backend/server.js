@@ -37,7 +37,9 @@ function todayISO() {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-function echeanceSuivante(iso, frequence) {
+const jourDe = iso => Number(iso.slice(8, 10));
+
+function echeanceSuivante(iso, frequence, jourAncrage) {
   const [y, m, d] = iso.split("-").map(Number);
   if (frequence === "hebdo") {
     return new Date(Date.UTC(y, m - 1, d + 7)).toISOString().slice(0, 10);
@@ -46,7 +48,7 @@ function echeanceSuivante(iso, frequence) {
   let ny = y, nm = m + ajout;
   while (nm > 12) { nm -= 12; ny += 1; }
   const dernierJour = new Date(Date.UTC(ny, nm, 0)).getUTCDate();
-  return `${ny}-${pad(nm)}-${pad(Math.min(d, dernierJour))}`;
+  return `${ny}-${pad(nm)}-${pad(Math.min(jourAncrage || d, dernierJour))}`;
 }
 
 function parseRec(r) {
@@ -305,8 +307,8 @@ app.post("/api/recurrents", (req, res) => {
   const { prochaineEcheance } = req.body;
   if (!dateValide(prochaineEcheance)) return res.status(400).json({ erreur: "Date d'échéance invalide." });
   const r = db.prepare(
-    "INSERT INTO recurrents (libelle, categorie, montant, frequence, prochaineEcheance, type, note) VALUES (?, ?, ?, ?, ?, ?, ?)"
-  ).run(libelle, categorie, montant, frequence, prochaineEcheance, type, note);
+    "INSERT INTO recurrents (libelle, categorie, montant, frequence, prochaineEcheance, type, note, jourAncrage) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+  ).run(libelle, categorie, montant, frequence, prochaineEcheance, type, note, jourDe(prochaineEcheance));
   res.status(201).json(getRec(r.lastInsertRowid));
 });
 
@@ -340,9 +342,13 @@ app.put("/api/recurrents/:id", (req, res) => {
   const { prochaineEcheance } = req.body;
   if (!dateValide(prochaineEcheance)) return res.status(400).json({ erreur: "Date d'échéance invalide." });
 
+  // Le jour d'origine ne change que si la date ou la fréquence est modifiée
+  const inchangee = prochaineEcheance === rec.prochaineEcheance && frequence === rec.frequence;
+  const jourAncrage = inchangee ? rec.jourAncrage : jourDe(prochaineEcheance);
+
   db.prepare(
-    "UPDATE recurrents SET libelle = ?, categorie = ?, montant = ?, frequence = ?, prochaineEcheance = ?, type = ?, note = ? WHERE id = ?"
-  ).run(libelle, categorie, montant, frequence, prochaineEcheance, type, note, id);
+    "UPDATE recurrents SET libelle = ?, categorie = ?, montant = ?, frequence = ?, prochaineEcheance = ?, type = ?, note = ?, jourAncrage = ? WHERE id = ?"
+  ).run(libelle, categorie, montant, frequence, prochaineEcheance, type, note, jourAncrage, id);
   res.json(getRec(id));
 });
 
@@ -360,7 +366,7 @@ app.post("/api/recurrents/:id/valider", (req, res) => {
       "INSERT INTO depenses (date, libelle, categorie, montant, type, recurrentId, note) VALUES (?, ?, ?, ?, ?, ?, ?)"
     ).run(rec.prochaineEcheance, rec.libelle, rec.categorie, rec.montant, rec.type, rec.id, rec.note || "");
     db.prepare("UPDATE recurrents SET prochaineEcheance = ? WHERE id = ?")
-      .run(echeanceSuivante(rec.prochaineEcheance, rec.frequence), id);
+      .run(echeanceSuivante(rec.prochaineEcheance, rec.frequence, rec.jourAncrage), id);
     return r.lastInsertRowid;
   });
   const depId = valider();
@@ -377,7 +383,7 @@ app.post("/api/recurrents/:id/passer", (req, res) => {
   if (!dateValide(rec.prochaineEcheance)) return res.status(400).json({ erreur: "Échéance invalide." });
 
   db.prepare("UPDATE recurrents SET prochaineEcheance = ? WHERE id = ?")
-    .run(echeanceSuivante(rec.prochaineEcheance, rec.frequence), id);
+    .run(echeanceSuivante(rec.prochaineEcheance, rec.frequence, rec.jourAncrage), id);
   res.json({ ok: true, recurrent: getRec(id) });
 });
 

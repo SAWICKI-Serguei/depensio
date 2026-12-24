@@ -33,7 +33,8 @@ db.exec(`
     actif             INTEGER NOT NULL DEFAULT 1,
     type              TEXT    NOT NULL DEFAULT 'depense',
     dates             TEXT,
-    note              TEXT    NOT NULL DEFAULT ''
+    note              TEXT    NOT NULL DEFAULT '',
+    jourAncrage       INTEGER
   );
 
   CREATE TABLE IF NOT EXISTS utilisateur (
@@ -67,5 +68,12 @@ ajouterColonneSiAbsente("depenses",   "note",        "TEXT NOT NULL DEFAULT ''")
 ajouterColonneSiAbsente("recurrents", "type",        "TEXT NOT NULL DEFAULT 'depense'");
 ajouterColonneSiAbsente("recurrents", "dates",       "TEXT");
 ajouterColonneSiAbsente("recurrents", "note",        "TEXT NOT NULL DEFAULT ''");
+ajouterColonneSiAbsente("recurrents", "jourAncrage", "INTEGER");
+
+// Jour du mois voulu (ex. 31), conservé même après un mois plus court.
+db.exec(`
+  UPDATE recurrents SET jourAncrage = CAST(substr(prochaineEcheance, 9, 2) AS INTEGER)
+  WHERE jourAncrage IS NULL AND prochaineEcheance IS NOT NULL
+`);
 
 export default db;
