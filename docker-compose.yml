@@ -12,7 +12,7 @@ services:
       - "3000"
 
   caddy:
-    image: caddy:2-alpine
+    image: caddy:2.11.9-alpine
     container_name: depensio-https
     restart: unless-stopped
     depends_on:
