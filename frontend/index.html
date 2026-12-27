@@ -117,14 +117,17 @@ select option:disabled{color:var(--muted)}
 .emoji-pick-btn:hover{background:var(--surface2);border-color:var(--border);color:var(--text)}
 .emoji-pick-btn.hidden{display:none}
 .ac-wrap input.has-pickbtn{padding-right:38px}
-.emoji-pop{position:absolute;z-index:70;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:10px;width:252px}
-.emoji-pop .ep-head{font-size:11.5px;color:var(--muted);margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
-.emoji-pop .ep-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;max-height:150px;overflow-y:auto}
-.emoji-pop .ep-grid button{all:unset;cursor:pointer;display:grid;place-items:center;width:26px;height:26px;border-radius:7px;font-size:16px;line-height:1}
+.emoji-pop{position:fixed;z-index:200;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:10px;width:272px;display:flex;flex-direction:column;max-height:min(380px,calc(100vh - 24px))}
+.emoji-pop .ep-head{font-size:11.5px;color:var(--muted);margin-bottom:8px;flex-shrink:0}
+.emoji-pop .ep-scroll{overflow-y:auto;flex:1 1 auto;min-height:0}
+.emoji-pop .ep-cat{font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted);margin:10px 0 4px}
+.emoji-pop .ep-cat:first-child{margin-top:0}
+.emoji-pop .ep-grid{display:grid;grid-template-columns:repeat(8,1fr);gap:2px}
+.emoji-pop .ep-grid button{all:unset;cursor:pointer;display:grid;place-items:center;height:28px;border-radius:7px;font-size:17px;line-height:1}
 .emoji-pop .ep-grid button:hover{background:var(--surface2)}
-.emoji-pop .ep-custom{display:flex;gap:6px;margin-top:8px}
+.emoji-pop .ep-custom{margin-top:8px;flex-shrink:0}
 .emoji-pop .ep-custom input{text-align:center;padding:6px}
-.emoji-pop .ep-foot{margin-top:8px;display:flex;justify-content:flex-end}
+.emoji-pop .ep-foot{margin-top:8px;display:flex;justify-content:flex-end;flex-shrink:0}
 .ac-list{position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;background:var(--surface);border:1px solid var(--border);border-radius:12px;box-shadow:0 12px 32px rgba(0,0,0,.45);padding:4px;max-height:280px;overflow-y:auto}
 .ac-item{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer}
 .ac-item:hover,.ac-item.sel{background:rgba(59,130,246,.16)}
@@ -240,6 +243,13 @@ td.empty{text-align:center}
 .pstats .row span:first-child{color:var(--muted)}
 .pstats .row b{font-weight:600}
 
+/* ---------- Dettes ---------- */
+.badge.due{color:var(--red);border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.1)}
+.badge.owed{color:var(--green);border-color:rgba(34,197,94,.35);background:rgba(34,197,94,.1)}
+.badge.late{color:var(--amber);border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.1);margin-left:6px}
+#view-dettes td .bar{min-width:110px}
+#view-dettes .bar div{background:var(--green)}
+
 /* ---------- Calendrier ---------- */
 .cal-range{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .cal-range .field{margin-bottom:0}
@@ -283,6 +293,7 @@ td.empty{text-align:center}
       <button data-view="transactions">🧾 <span>Transactions</span></button>
       <button data-view="recurrents">🔁 <span>Récurrents</span></button>
       <button data-view="annuel">📅 <span>Année</span></button>
+      <button data-view="dettes">🤝 <span>Dettes</span></button>
     </nav>
     <div class="sb-foot">
       <div class="lbl">Récurrent net / mois</div>
@@ -291,7 +302,7 @@ td.empty{text-align:center}
     <div class="sb-bottom">
       <button type="button" id="btn-params">⚙️ <span>Paramètres</span></button>
       <button type="button" id="btn-logout" class="danger">⏻ <span>Déconnexion</span></button>
-      <div class="ver">Dépensio 1.1</div>
+      <div class="ver">Dépensio 1.2.0</div>
     </div>
   </aside>
 
@@ -307,6 +318,7 @@ td.empty{text-align:center}
         </div>
         <button class="btn ghost" id="btn-rec">Récurrent</button>
         <button class="btn" id="btn-tx">Transaction</button>
+        <button class="btn hidden" id="btn-dette">Nouvelle dette</button>
       </div>
     </header>
 
@@ -402,8 +414,88 @@ td.empty{text-align:center}
           </div>
         </div>
       </section>
+
+      <!-- Dettes -->
+      <section id="view-dettes" class="view hidden">
+        <div class="kpis three">
+          <div class="card kpi"><div class="lbl">Je dois</div><div class="val neg" id="dk-due">0,00 €</div><div class="sub" id="dk-due-sub"></div></div>
+          <div class="card kpi"><div class="lbl">On me doit</div><div class="val pos" id="dk-owed">0,00 €</div><div class="sub" id="dk-owed-sub"></div></div>
+          <div class="card kpi"><div class="lbl">Solde net</div><div class="val" id="dk-net">0,00 €</div><div class="sub" id="dk-net-sub"></div></div>
+        </div>
+        <div class="card">
+          <div class="filters">
+            <input type="search" id="d-q" placeholder="Rechercher une personne ou un motif…">
+            <select id="d-sens-f">
+              <option value="tous">Tous les sens</option>
+              <option value="due">Je dois</option>
+              <option value="owed">On me doit</option>
+            </select>
+            <select id="d-etat-f">
+              <option value="encours">En cours</option>
+              <option value="soldees">Soldées</option>
+              <option value="toutes">Toutes</option>
+            </select>
+          </div>
+        </div>
+        <div class="card">
+          <h3>Dettes <span>remboursements partiels possibles</span></h3>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Personne</th><th>Sens</th><th>Date</th><th>Échéance</th><th>Remboursé</th><th class="num">Reste</th><th class="actions"></th></tr></thead>
+              <tbody id="d-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div class="card"><h3>Par personne <span>montants restant à régler</span></h3><div class="list" id="d-personnes"></div></div>
+      </section>
     </div>
   </main>
+</div>
+
+<!-- Modale dette -->
+<div id="dette" class="modal-bg hidden">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <h3 id="d-title">Nouvelle dette</h3>
+      <button type="button" class="btn icon" data-d-close title="Fermer" aria-label="Fermer">✕</button>
+    </div>
+    <div class="err" id="d-err"></div>
+    <form id="form-dette" autocomplete="off">
+      <div class="field"><label>Sens</label>
+        <div class="seg"><button type="button" id="seg-d-due" class="on-dep">Je dois</button><button type="button" id="seg-d-owed">On me doit</button></div>
+      </div>
+      <div class="field"><label for="d-personne">Personne</label><input id="d-personne" maxlength="60" required list="d-noms" placeholder="Ex. Karim, Maman, Julie…"><datalist id="d-noms"></datalist></div>
+      <div class="row2">
+        <div class="field"><label for="d-montant">Montant (€)</label><input id="d-montant" type="number" step="0.01" min="0.01" required placeholder="0,00"></div>
+        <div class="field"><label for="d-date">Date</label><input id="d-date" type="date" required></div>
+      </div>
+      <div class="field"><label for="d-echeance">À rembourser avant le <span class="opt">(facultatif)</span></label><input id="d-echeance" type="date"></div>
+      <div class="field"><label for="d-motif">Motif <span class="opt">(facultatif)</span></label><textarea id="d-motif" maxlength="300" placeholder="Ex. Restaurant, prêt pour la voiture…"></textarea></div>
+      <div class="modal-actions">
+        <button type="button" class="btn ghost" data-d-close>Annuler</button>
+        <button type="submit" class="btn" id="d-submit">Ajouter</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Modale remboursements -->
+<div id="remb" class="modal-bg hidden">
+  <div class="modal" role="dialog" aria-modal="true">
+    <div class="modal-head">
+      <div><h3 id="rb-title">Remboursement</h3><div class="hint" id="rb-sub"></div></div>
+      <button type="button" class="btn icon" data-rb-close title="Fermer" aria-label="Fermer">✕</button>
+    </div>
+    <div class="err" id="rb-err"></div>
+    <form id="form-remb" autocomplete="off">
+      <div class="row2">
+        <div class="field"><label for="rb-montant">Montant remboursé (€)</label><input id="rb-montant" type="number" step="0.01" min="0.01" required></div>
+        <div class="field"><label for="rb-date">Date</label><input id="rb-date" type="date" required></div>
+      </div>
+      <div class="modal-actions"><button type="submit" class="btn">Enregistrer</button></div>
+    </form>
+    <div class="psec"><h4>Historique</h4><div class="list" id="rb-hist"></div></div>
+  </div>
 </div>
 
 <!-- Modale saisie -->
@@ -547,7 +639,15 @@ td.empty{text-align:center}
 
     <div class="psec">
       <h4>🖥️ Session</h4>
-      <div class="hint" style="margin-bottom:10px">La session reste ouverte 30 jours sur ce navigateur. Déconnectez-vous sur un ordinateur partagé.</div>
+      <div class="field"><label for="p-delai">Verrouiller après une inactivité de</label>
+        <select id="p-delai">
+          <option value="5">5 minutes</option>
+          <option value="15">15 minutes</option>
+          <option value="30">30 minutes</option>
+          <option value="60">1 heure</option>
+        </select>
+      </div>
+      <div class="hint" style="margin-bottom:10px">Le mot de passe est aussi redemandé si le PC a été éteint, mis en veille ou Dépensio fermé pendant plus de 3 minutes.</div>
       <button type="button" class="btn ghost" id="btn-logout2">⏻ Se déconnecter</button>
     </div>
 
@@ -556,7 +656,7 @@ td.empty{text-align:center}
       <div class="pstats" id="p-stats"></div>
     </div>
 
-    <div class="psec"><div class="hint">Dépensio 1.1 · Vos dépenses, sous contrôle.</div></div>
+    <div class="psec"><div class="hint">Dépensio 1.2.0 · Vos dépenses, sous contrôle.</div></div>
   </div>
 </div>
 
@@ -565,6 +665,50 @@ td.empty{text-align:center}
 "use strict";
 const $=s=>document.querySelector(s);
 const $$=s=>Array.from(document.querySelectorAll(s));
+
+/* ----- Verrouillage automatique (mêmes règles dans index.html et login.html) -----
+   depensio_vu     : dernier signe de vie d'une page ouverte (s'arrête si le PC est éteint ou en veille)
+   depensio_actif  : dernière action (souris, clavier, toucher)
+   depensio_delai  : inactivité autorisée, en minutes */
+const ABSENCE_MAX=3*60000;
+const memoire={};
+const lireT=k=>{try{return Number(localStorage.getItem(k))||0;}catch{return memoire[k]||0;}};
+const ecrireT=(k,v)=>{memoire[k]=v;try{localStorage.setItem(k,String(v));}catch{}};
+const delaiMin=()=>lireT("depensio_delai")||15;
+function sessionExpiree(){
+  const t=Date.now();
+  return t-lireT("depensio_vu")>ABSENCE_MAX||t-lireT("depensio_actif")>delaiMin()*60000;
+}
+function marquerActif(){const t=Date.now();ecrireT("depensio_vu",t);ecrireT("depensio_actif",t);}
+let verrouillage=false;
+async function verrouiller(){
+  if(verrouillage)return;
+  verrouillage=true;
+  document.body.style.visibility="hidden";       // plus aucune donnée visible
+  ecrireT("depensio_actif",0);                   // les autres onglets se verrouillent aussi
+  try{await fetch("/api/auth/deconnexion",{method:"POST",credentials:"same-origin"});}catch{}
+  location.replace("/login?verrou=1");           // login.html retente la déconnexion si besoin
+}
+// Toujours vérifier AVANT de noter un signe de vie, sinon un réveil du PC prolongerait la session
+function verifierSession(){
+  if(verrouillage)return false;
+  if(sessionExpiree()){verrouiller();return false;}
+  ecrireT("depensio_vu",Date.now());
+  return true;
+}
+function surveillerSession(){
+  let dernier=0;
+  const activite=()=>{
+    const t=Date.now();if(t-dernier<1000)return;
+    dernier=t;
+    if(verifierSession())ecrireT("depensio_actif",t);
+  };
+  for(const e of ["pointerdown","pointermove","keydown","wheel","touchstart"])window.addEventListener(e,activite,{capture:true,passive:true});
+  setInterval(verifierSession,10000);
+  document.addEventListener("visibilitychange",verifierSession);
+  window.addEventListener("focus",verifierSession);
+  window.addEventListener("pageshow",verifierSession);
+}
 
 const CAT={
   depense:["Alimentation","Logement","Transport","Abonnements","Loisirs","Santé","Autre"],
@@ -576,7 +720,7 @@ const MOIS_COURT=["janv.","févr.","mars","avr.","mai","juin","juil.","août","s
 const DOW=["L","M","M","J","V","S","D"];
 const PALETTE=["#3b82f6","#22c55e","#f59e0b","#ef4444","#a855f7","#06b6d4","#ec4899","#8b9bb4"];
 const TITRES={tx:{new:"Nouvelle transaction",edit:"Modifier la transaction",dup:"Dupliquer la transaction"},rec:{new:"Nouveau récurrent",edit:"Modifier le récurrent"}};
-const VUES={dashboard:"Vue d'ensemble",transactions:"Transactions",recurrents:"Récurrents",annuel:"Vue annuelle"};
+const VUES={dashboard:"Vue d'ensemble",transactions:"Transactions",recurrents:"Récurrents",annuel:"Vue annuelle",dettes:"Dettes"};
 
 /* Icônes SVG */
 const SVG_O='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">';
@@ -736,7 +880,17 @@ function setCustomEmoji(key,emoji){
   if(emoji)customEmojis.set(key,emoji);else customEmojis.delete(key);
   saveCustomEmojis();
 }
-const EMOJI_SUGGESTIONS=["🛒","🍽️","🍔","☕","🚗","⛽","🚆","✈️","🏠","💡","📱","💳","🎬","🎮","🎵","📚","🎓","💊","🏥","🏋️","🐾","👶","🎁","🧾","💼","🛠️","✂️","🌿","🧺","🧴","🧹","☂️"];
+const EMOJI_CATEGORIES=[
+  ["Courses & repas","🛒 🛍️ 🍽️ 🍔 🍕 🍟 🌮 🍣 🍜 ☕ 🍺 🍷 🥐 🥖 🥗 🍰 🧁 🍦"],
+  ["Maison","🏠 🏡 🏢 🔑 🛋️ 🛏️ 🚿 🧺 🧹 🧴 🧻 🪑 💡 🔌 🔥 🧰 🔧 🛠️"],
+  ["Transport","🚗 🚕 🚌 🚆 🚇 ✈️ 🚲 🛵 ⛽ 🅿️ 🛣️ 🚢 🛴 🚦"],
+  ["Tech & abonnements","📱 💻 📺 🎬 🎮 🎵 🎧 📚 📰 ☁️ 🔒 📡 🖨️ ⌚"],
+  ["Loisirs","🎭 🎨 🎓 🎉 🎁 🧩 ⚽ 🏋️ 🧗 🏖️ 🏕️ 🎪 🎫 📷 🎸 🏨"],
+  ["Santé & soins","💊 🏥 🩺 🦷 👓 💉 🧘 🧖 💆 ✂️"],
+  ["Famille & animaux","👶 🧸 🎒 👨‍👩‍👧 🐾 🐶 🐱"],
+  ["Finances & pro","💳 💰 💶 🏦 📈 📊 🧾 💼 ✉️ 📞 🤝"],
+  ["Divers","🌿 🌱 🪴 🌳 ☂️ 🧤 ❓ ⭐ ❤️ 🔔 📌 🏷️ 🎯 ✅"]
+];
 
 /* ----- Affichage des logos (cascade de sources) ----- */
 const logoCache=new Map();            // "clé|domaine" -> {n:index de la source qui marche} | null (aucune source)
@@ -805,14 +959,27 @@ function logoNext(img){
 }
 
 /* ----- Sélecteur d'emoji (quand aucun logo n'a été trouvé) ----- */
-let emojiPop=null;
+let emojiPop=null,emojiPopAnchor=null;
 function fermerEmojiPop(){
   if(emojiPop){emojiPop.remove();emojiPop=null;}
+  emojiPopAnchor=null;
   document.removeEventListener("mousedown",emojiPopOutside,true);
   document.removeEventListener("keydown",emojiPopEsc,true);
+  window.removeEventListener("scroll",placerEmojiPop,true);
+  window.removeEventListener("resize",placerEmojiPop);
 }
 function emojiPopOutside(e){if(emojiPop&&!emojiPop.contains(e.target))fermerEmojiPop();}
 function emojiPopEsc(e){if(e.key==="Escape"){e.preventDefault();e.stopPropagation();fermerEmojiPop();}}
+// position:fixed + repositionnement au défilement : la fenêtre reste collée à son champ
+function placerEmojiPop(){
+  if(!emojiPop||!emojiPopAnchor)return;
+  const r=emojiPopAnchor.getBoundingClientRect();
+  const w=emojiPop.offsetWidth,h=emojiPop.offsetHeight,vw=document.documentElement.clientWidth,vh=window.innerHeight;
+  let top=r.bottom+6;
+  if(top+h>vh-12)top=r.top-6-h>=12?r.top-6-h:Math.max(12,vh-h-12);
+  emojiPop.style.top=top+"px";
+  emojiPop.style.left=Math.max(12,Math.min(r.left,vw-w-12))+"px";
+}
 // anchor : élément près duquel afficher la popover. key : clé de stockage (marque ou libellé normalisé).
 // onPick(emoji|null) : appelé après choix (emoji) ou réinitialisation (null).
 function ouvrirEmojiPop(anchor,key,onPick){
@@ -821,17 +988,15 @@ function ouvrirEmojiPop(anchor,key,onPick){
   const pop=document.createElement("div");
   pop.className="emoji-pop";
   const current=customEmojis.get(key)||"";
+  const grid=EMOJI_CATEGORIES.map(([nom,l])=>`<div class="ep-cat">${esc(nom)}</div><div class="ep-grid">${l.split(" ").map(e=>`<button type="button" data-e="${e}">${e}</button>`).join("")}</div>`).join("");
   pop.innerHTML=`
-    <div class="ep-head"><span>Choisir un emoji</span></div>
-    <div class="ep-grid">${EMOJI_SUGGESTIONS.map(e=>`<button type="button" data-e="${e}">${e}</button>`).join("")}</div>
-    <div class="ep-custom"><input type="text" maxlength="4" placeholder="Autre…" id="ep-custom-input" value="${esc(current)}"></div>
+    <div class="ep-head">Choisir un emoji</div>
+    <div class="ep-scroll">${grid}</div>
+    <div class="ep-custom"><input type="text" maxlength="16" placeholder="Autre : tapez un emoji puis Entrée" id="ep-custom-input" value="${esc(current)}"></div>
     <div class="ep-foot"><button type="button" class="btn ghost small" id="ep-reset">Réinitialiser</button></div>`;
   document.body.appendChild(pop);
-  const r=anchor.getBoundingClientRect();
-  const top=r.bottom+window.scrollY+6,left=Math.min(r.left+window.scrollX,window.scrollX+document.documentElement.clientWidth-pop.offsetWidth-12);
-  pop.style.top=top+"px";pop.style.left=Math.max(12,left)+"px";
-  emojiPop=pop;
-  pop.addEventListener("mousedown",e=>e.stopPropagation());
+  emojiPop=pop;emojiPopAnchor=anchor;
+  placerEmojiPop();
   pop.addEventListener("click",e=>{
     const b=e.target.closest("button[data-e]");
     if(b){onPick(b.dataset.e);fermerEmojiPop();return;}
@@ -841,10 +1006,10 @@ function ouvrirEmojiPop(anchor,key,onPick){
   input.addEventListener("keydown",e=>{
     if(e.key==="Enter"){e.preventDefault();const v=input.value.trim();if(v){onPick(v);fermerEmojiPop();}}
   });
-  setTimeout(()=>{
-    document.addEventListener("mousedown",emojiPopOutside,true);
-    document.addEventListener("keydown",emojiPopEsc,true);
-  },0);
+  document.addEventListener("mousedown",emojiPopOutside,true);
+  document.addEventListener("keydown",emojiPopEsc,true);
+  window.addEventListener("scroll",placerEmojiPop,true);
+  window.addEventListener("resize",placerEmojiPop);
 }
 // Ouvre le picker pour le champ Libellé "kind" ("tx"|"rec"), ancré sur l'élément cliqué.
 function ouvrirEmojiPourChamp(kind,anchor){
@@ -966,12 +1131,155 @@ function prochaine(r){
   return r.prochaineEcheance||null;
 }
 
+/* ---------- Dettes ----------
+   Enregistrées dans ce navigateur (le serveur n'a pas de route pour les dettes).
+   Tout l'accès au stockage passe par lireDettes / ecrireDettes. */
+const DETTES_KEY="depensio_dettes";
+let dettes=lireDettes(),detteEdit=null,rembId=null,detteSens="due";
+function lireDettes(){
+  try{const v=JSON.parse(localStorage.getItem(DETTES_KEY)||"[]");return Array.isArray(v)?v:[];}catch{return [];}
+}
+function ecrireDettes(liste){
+  try{localStorage.setItem(DETTES_KEY,JSON.stringify(liste));}
+  catch{alert("Impossible d'enregistrer : le stockage du navigateur est indisponible ou plein.");return false;}
+  dettes=liste;renderDettes();return true;
+}
+const paye=d=>round2((d.paiements||[]).reduce((t,p)=>t+p.montant,0));
+const reste=d=>Math.max(0,round2(d.montant-paye(d)));
+const enRetard=d=>reste(d)>0&&!!d.echeance&&d.echeance<todayISO();
+const sommeReste=l=>round2(l.reduce((t,d)=>t+reste(d),0));
+function renderDettes(){
+  const ouvertes=dettes.filter(d=>reste(d)>0);
+  for(const [sens,id] of [["due","dk-due"],["owed","dk-owed"]]){
+    const l=ouvertes.filter(d=>d.sens===sens),r=l.filter(enRetard).length;
+    $("#"+id).textContent=fmt(sommeReste(l));
+    $(`#${id}-sub`).textContent=`${l.length} ${plur(l.length,"dette")} en cours${r?` · ${r} en retard`:""}`;
+  }
+  const net=round2(sommeReste(ouvertes.filter(d=>d.sens==="owed"))-sommeReste(ouvertes.filter(d=>d.sens==="due")));
+  const n=$("#dk-net");n.textContent=fmtSigne(net);n.className="val "+(net>=0?"pos":"neg");
+  $("#dk-net-sub").textContent=net>0?"on vous doit plus que vous ne devez":net<0?"vous devez plus qu'on ne vous doit":"à l'équilibre";
+
+  const q=norm($("#d-q").value),fs=$("#d-sens-f").value,fe=$("#d-etat-f").value;
+  const liste=dettes.filter(d=>(fs==="tous"||d.sens===fs)&&(fe==="toutes"||(fe==="soldees")===(reste(d)===0))&&(!q||norm(d.personne+" "+(d.motif||"")).includes(q)))
+    .sort((a,b)=>b.date.localeCompare(a.date));
+  $("#d-body").innerHTML=liste.length?liste.map(d=>{
+    const r=reste(d),p=Math.min(100,Math.round(paye(d)/d.montant*100));
+    return `<tr${r?"":' class="dim"'}>
+      <td><div class="lib">${esc(d.personne)}</div>${noteHtml(d.motif)}</td>
+      <td><span class="badge ${d.sens}">${d.sens==="due"?"Je dois":"Me doit"}</span></td>
+      <td class="date">${fmtDate(d.date)}</td>
+      <td class="date">${fmtDate(d.echeance)}${enRetard(d)?'<span class="badge late">En retard</span>':""}</td>
+      <td><div class="s">${fmt(paye(d))} sur ${fmt(d.montant)}</div><div class="bar"><div style="width:${p}%"></div></div></td>
+      <td class="num ${r?(d.sens==="due"?"neg":"pos"):""}">${r?fmt(r):"Soldée ✓"}</td>
+      <td class="actions">
+        <button type="button" class="btn icon ok" data-d-act="remb" data-id="${esc(d.id)}" title="Remboursements" aria-label="Remboursements">${ICO.ok}</button>
+        <button type="button" class="btn icon" data-d-act="edit" data-id="${esc(d.id)}" title="Modifier" aria-label="Modifier">${ICO.edit}</button>
+        <button type="button" class="btn icon danger" data-d-act="del" data-id="${esc(d.id)}" title="Supprimer" aria-label="Supprimer">${ICO.del}</button>
+      </td></tr>`;}).join("")
+    :`<tr><td colspan="7" class="empty">${dettes.length?"Aucune dette ne correspond à ces filtres.":"Aucune dette. Cliquez sur « Nouvelle dette » pour commencer."}</td></tr>`;
+
+  const pers=new Map();
+  for(const d of ouvertes){
+    const k=d.personne.trim().toLowerCase(),x=pers.get(k)||{nom:d.personne,due:0,owed:0};
+    x[d.sens]=round2(x[d.sens]+reste(d));pers.set(k,x);
+  }
+  $("#d-personnes").innerHTML=pers.size?[...pers.values()].sort((a,b)=>a.nom.localeCompare(b.nom,"fr")).map(x=>{
+    const s=round2(x.owed-x.due);
+    return `<div class="row"><div class="l"><div class="t">${esc(x.nom)}</div><div class="s">Je dois ${fmt(x.due)} · me doit ${fmt(x.owed)}</div></div>
+      <div class="amt ${s>0?"pos":s<0?"neg":""}">${s?fmtSigne(s):fmt(0)}</div></div>`;}).join("")
+    :`<div class="empty">Rien à régler.</div>`;
+}
+function setSens(s){
+  detteSens=s;
+  $("#seg-d-due").className=s==="due"?"on-dep":"";
+  $("#seg-d-owed").className=s==="owed"?"on-rev":"";
+}
+function ouvrirDette(d){
+  detteEdit=d?d.id:null;
+  $("#form-dette").reset();$("#d-err").style.display="none";
+  $("#d-title").textContent=d?"Modifier la dette":"Nouvelle dette";
+  $("#d-submit").textContent=d?"Enregistrer":"Ajouter";
+  setSens(d?d.sens:"due");
+  $("#d-personne").value=d?d.personne:"";
+  $("#d-montant").value=d?d.montant:"";
+  $("#d-date").value=d?d.date:todayISO();
+  $("#d-echeance").value=d?(d.echeance||""):"";
+  $("#d-motif").value=d?(d.motif||""):"";
+  $("#d-noms").innerHTML=[...new Set(dettes.map(x=>x.personne))].map(n=>`<option value="${esc(n)}">`).join("");
+  $("#dette").classList.remove("hidden");
+  $("#d-personne").focus();
+}
+function fermerDette(){$("#dette").classList.add("hidden");}
+function majRemb(){
+  const d=dettes.find(x=>x.id===rembId);if(!d)return fermerRemb();
+  const r=reste(d);
+  $("#rb-err").style.display="none";
+  $("#rb-title").textContent=(d.sens==="due"?"Je dois à ":"Me doit : ")+d.personne;
+  $("#rb-sub").textContent=r?`Reste ${fmt(r)} sur ${fmt(d.montant)}`:`Soldée (${fmt(d.montant)})`;
+  $("#form-remb").classList.toggle("hidden",!r);
+  $("#rb-montant").value=r||"";$("#rb-montant").max=r;
+  $("#rb-date").value=todayISO();
+  $("#rb-hist").innerHTML=(d.paiements||[]).length?d.paiements.map((p,i)=>`<div class="row"><span>${fmtDate(p.date)}</span><span class="amt">${fmt(p.montant)} <button type="button" class="btn ghost small" data-rb-del="${i}">Annuler</button></span></div>`).join("")
+    :`<div class="empty">Aucun remboursement pour l'instant.</div>`;
+}
+function ouvrirRemb(id){rembId=id;$("#remb").classList.remove("hidden");majRemb();}
+function fermerRemb(){$("#remb").classList.add("hidden");rembId=null;}
+function modifierDette(id,fn){return ecrireDettes(dettes.map(d=>d.id===id?fn(d):d));}
+function bindDettes(){
+  $("#btn-dette").addEventListener("click",()=>ouvrirDette(null));
+  $("#d-q").addEventListener("input",renderDettes);
+  $("#d-sens-f").addEventListener("change",renderDettes);
+  $("#d-etat-f").addEventListener("change",renderDettes);
+  $("#seg-d-due").addEventListener("click",()=>setSens("due"));
+  $("#seg-d-owed").addEventListener("click",()=>setSens("owed"));
+  $$("[data-d-close]").forEach(b=>b.addEventListener("click",fermerDette));
+  $$("[data-rb-close]").forEach(b=>b.addEventListener("click",fermerRemb));
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"){fermerDette();fermerRemb();}});
+  window.addEventListener("storage",e=>{if(e.key===DETTES_KEY){dettes=lireDettes();renderDettes();}});
+
+  $("#d-body").addEventListener("click",e=>{
+    const b=e.target.closest("button[data-d-act]");if(!b)return;
+    const d=dettes.find(x=>x.id===b.dataset.id);if(!d)return;
+    if(b.dataset.dAct==="remb")ouvrirRemb(d.id);
+    else if(b.dataset.dAct==="edit")ouvrirDette(d);
+    else if(confirm(`Supprimer la dette avec ${d.personne} (${fmt(d.montant)}) et son historique ?`))ecrireDettes(dettes.filter(x=>x.id!==d.id));
+  });
+
+  $("#form-dette").addEventListener("submit",e=>{
+    e.preventDefault();
+    const err=m=>{const x=$("#d-err");x.textContent=m;x.style.display="block";};
+    const v={sens:detteSens,personne:$("#d-personne").value.trim(),montant:round2(parseFloat($("#d-montant").value)),date:$("#d-date").value,echeance:$("#d-echeance").value,motif:$("#d-motif").value.trim()};
+    if(!v.personne)return err("Indiquez la personne.");
+    if(!(v.montant>0))return err("Le montant doit être supérieur à 0.");
+    if(!v.date)return err("La date est obligatoire.");
+    if(v.echeance&&v.echeance<v.date)return err("L'échéance ne peut pas précéder la date de la dette.");
+    const old=dettes.find(d=>d.id===detteEdit);
+    if(old&&v.montant<paye(old))return err(`Déjà remboursé : ${fmt(paye(old))}. Le montant ne peut pas être inférieur.`);
+    const ok=old?modifierDette(old.id,d=>({...d,...v}))
+      :ecrireDettes([...dettes,{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),...v,paiements:[]}]);
+    if(ok)fermerDette();
+  });
+
+  $("#form-remb").addEventListener("submit",e=>{
+    e.preventDefault();
+    const d=dettes.find(x=>x.id===rembId);if(!d)return;
+    const montant=round2(parseFloat($("#rb-montant").value)),date=$("#rb-date").value;
+    if(!(montant>0)||montant>reste(d)||!date){const x=$("#rb-err");x.textContent=`Saisissez une date et un montant entre 0,01 € et ${fmt(reste(d))}.`;x.style.display="block";return;}
+    if(modifierDette(d.id,x=>({...x,paiements:[...(x.paiements||[]),{montant,date}]})))majRemb();
+  });
+  $("#rb-hist").addEventListener("click",e=>{
+    const b=e.target.closest("[data-rb-del]");if(!b||!confirm("Annuler ce remboursement ?"))return;
+    if(modifierDette(rembId,d=>({...d,paiements:d.paiements.filter((_,i)=>i!==+b.dataset.rbDel)})))majRemb();
+  });
+}
+
 /* ---------- Rendu ---------- */
 function render(){
   renderSidebar();
   if(vue==="dashboard")renderDashboard();
   else if(vue==="transactions")renderTransactions();
   else if(vue==="recurrents")renderRecurrents();
+  else if(vue==="dettes")renderDettes();
   else renderAnnuel();
 }
 function renderSidebar(){
@@ -1513,8 +1821,10 @@ function ouvrirParams(){
   $("#p-stats").innerHTML=`
     <div class="row"><span>Transactions enregistrées</span><b>${depenses.length}</b></div>
     <div class="row"><span>Récurrents</span><b>${recurrents.length}</b></div>
+    <div class="row"><span>Dettes (dans ce navigateur)</span><b>${dettes.length}</b></div>
     <div class="row"><span>Période couverte</span><b>${dates.length?fmtDate(dates[0])+" → "+fmtDate(dates[dates.length-1]):"—"}</b></div>
     <div class="row"><span>Total revenus / dépenses</span><b><span class="pos">${fmt(t.rev)}</span> / <span class="neg">${fmt(t.dep)}</span></b></div>`;
+  $("#p-delai").value=String(delaiMin());
   $("#params").classList.remove("hidden");
   $("#p-actuel").focus();
 }
@@ -1553,7 +1863,10 @@ function setVue(v){
   $$(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===v));
   $$(".view").forEach(s=>s.classList.toggle("hidden",s.id!=="view-"+v));
   $("#view-title").textContent=VUES[v];
-  $("#mois").classList.toggle("hidden",v==="recurrents"||v==="annuel");
+  $("#mois").classList.toggle("hidden",v==="recurrents"||v==="annuel"||v==="dettes");
+  $("#btn-tx").classList.toggle("hidden",v==="dettes");
+  $("#btn-rec").classList.toggle("hidden",v==="dettes");
+  $("#btn-dette").classList.toggle("hidden",v!=="dettes");
   $("#annee-wrap").classList.toggle("hidden",v!=="annuel");
   render();
 }
@@ -1626,7 +1939,6 @@ function bindEvents(){
   // Modale saisie
   $("#modal-close").addEventListener("click",fermerModal);
   $$("[data-close]").forEach(b=>b.addEventListener("click",fermerModal));
-  $("#modal").addEventListener("click",e=>{if(e.target.id==="modal")fermerModal();});
   document.addEventListener("keydown",e=>{
     if(e.key!=="Escape")return;
     if(!$("#analyse").classList.contains("hidden"))fermerAnalyse();
@@ -1720,9 +2032,9 @@ function bindEvents(){
   // Paramètres / déconnexion
   $("#btn-params").addEventListener("click",ouvrirParams);
   $("#params-close").addEventListener("click",fermerParams);
-  $("#params").addEventListener("click",e=>{if(e.target.id==="params")fermerParams();});
   $("#btn-logout").addEventListener("click",deconnecter);
   $("#btn-logout2").addEventListener("click",deconnecter);
+  $("#p-delai").addEventListener("change",e=>ecrireT("depensio_delai",+e.target.value));
   $("#p-voir").addEventListener("change",majVoirMdp);
   $("#form-mdp").addEventListener("submit",async e=>{
     e.preventDefault();
@@ -1750,7 +2062,8 @@ if(typeof Chart!=="undefined"){
 $("#mois").value=mois;
 $("#annee-lbl").textContent=annee;
 bindEvents();
-charger();
+bindDettes();
+if(verifierSession()){surveillerSession();charger();}
 })();
 </script>
 </body>
