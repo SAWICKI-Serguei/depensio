@@ -4,13 +4,24 @@
 
 Suivi de dépenses personnelles et de facturation récurrente, avec un tableau de bord web.
 Les données restent chez vous : tout tourne en local dans Docker.
-<img width="1828" height="902" alt="image" src="https://github.com/user-attachments/assets/0b197056-b18c-4b01-80ad-ced530d0df30" />
+
+## Vue d'ensemble
+<img width="1842" height="903" alt="image" src="https://github.com/user-attachments/assets/a3098e70-7487-486c-bdb9-b929f877cf0b" />
 <img width="1505" height="409" alt="image" src="https://github.com/user-attachments/assets/d85af6a8-5ada-456f-8147-82390f33b745" />
 
-<img width="1830" height="973" alt="image" src="https://github.com/user-attachments/assets/4cfbf8c9-a2f9-4069-b744-c4796e57d64c" />
-![Uploading image.png…]()
+## Liste des transactions
+<img width="1835" height="834" alt="image" src="https://github.com/user-attachments/assets/cc811e5d-5a95-49de-a2d5-88a1459606ba" />
 
-![Uploading 6463.jpg…]()
+## Dépenses récurrentes
+<img width="1856" height="818" alt="image" src="https://github.com/user-attachments/assets/3ca688e9-89c5-48a8-aeb9-4138d16346d9" />
+
+## Dépenses/gains par année
+<img width="1818" height="998" alt="image" src="https://github.com/user-attachments/assets/e7ca68d6-ed6a-43f3-90c3-5bf7ee78d792" />
+
+## Dettes 
+<img width="1841" height="820" alt="image" src="https://github.com/user-attachments/assets/9736c59d-ed09-4133-84ed-50a2f16ed88f" />
+
+---
 
 ## Prérequis
 
