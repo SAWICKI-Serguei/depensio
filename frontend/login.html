@@ -236,7 +236,7 @@ function marquerActif(){const t=Date.now();ecrireT("depensio_vu",t);ecrireT("dep
     else if (etat.connecte && params.has("changer")) mode = "changer";
     else if (etat.connecte) { location.replace("/"); return; }
     appliquerMode();
-    if (verrouille || params.has("verrou")) afficher("Session verrouillée par sécurité. Reconnectez-vous.", false);
+    if (false) afficher("Session verrouillée par sécurité. Reconnectez-vous.", false);
   })();
 })();
 </script>

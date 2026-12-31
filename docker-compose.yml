@@ -12,13 +12,14 @@ services:
       - "3000"
 
   caddy:
-    image: caddy:2.11.9-alpine
+    build: ./caddy
+    image: mon-caddy:2.11.9
     container_name: depensio-https
     restart: unless-stopped
     depends_on:
       - app
     ports:
-      - "${PORT:-3001}:443"
+      - "127.0.0.1:${PORT:-3001}:443"
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data
