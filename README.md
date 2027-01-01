@@ -60,6 +60,25 @@ Ouvrez ensuite **https://localhost:3001** (ou le port choisi dans `.env`).
 À la première ouverture, l'application vous demande de **définir un mot de passe**.
 Il n'y a ni nom d'utilisateur ni adresse e-mail. Ce mot de passe protège ensuite l'accès au tableau de bord.
 
+## Certificat HTTPS
+
+Pour supprimer la mention « Non sécurisé » sous Windows, lancez Dépensio, puis dans PowerShell :
+
+```powershell
+docker cp depensio-https:/data/caddy/pki/authorities/local/root.crt "$env:TEMP\depensio-ca.crt"
+certutil -user -addstore Root "$env:TEMP\depensio-ca.crt"
+```
+
+Acceptez la confirmation, fermez toutes les fenêtres du navigateur, puis rouvrez https://localhost:3001 (ou votre port).
+
+C'est à faire une seule fois : le certificat du site est renouvelé automatiquement. Il faut recommencer seulement si le volume `caddy-data` est supprimé, ou après un changement de PC, de Windows ou de compte.
+
+Chacun importe le certificat de sa propre installation. Ne partagez jamais le contenu du volume `caddy-data`.
+
+### Démarrage automatique
+
+Dans Docker Desktop, **Settings** → **General**, cochez **Start Docker Desktop when you sign in to your computer**.
+
 ## Logos des marques (facultatif)
 
 Les logos ne sont pas fournis dans le dépôt (ce sont des marques déposées).
